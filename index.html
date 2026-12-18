@@ -90,6 +90,7 @@ input{width:100%;border:1px solid var(--line);border-radius:10px;background:var(
 .lbl-pick-item{position:absolute;left:8px;bottom:8px;z-index:2}.lbl-bar{margin-top:8px;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}.lbl-bar:empty{display:none}
 #viewerFrame{position:absolute;inset:0;z-index:2;pointer-events:none;border:4px solid transparent;border-radius:12px}#viewerFrame.before{border-color:#2f7de1}#viewerFrame.after{border-color:#f08a24}#viewerFrame .lbl-badge{left:14px;top:14px;font-size:14px;padding:4px 12px}
 #progress{width:min(360px,calc(100% - 32px))}.prog-box{padding:20px 22px;display:grid;gap:12px}.prog-box h3{margin:0;font-size:16px}.prog-track{height:8px;border-radius:6px;background:var(--line);overflow:hidden}.prog-fill{height:100%;width:0;background:var(--accent);transition:width .15s}.prog-text{font-size:12px;color:var(--muted);min-height:1.4em}.prog-box .secondary{justify-self:end;padding:8px 16px;font-size:13px}
+#exportDlg{width:min(420px,calc(100% - 32px))}.ex-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:13px}.ex-row button{flex:none;min-width:84px}
 </style>
 </head>
 <body>
@@ -114,6 +115,7 @@ input{width:100%;border:1px solid var(--line);border-radius:10px;background:var(
 <dialog id="detail"><div class="modal-head"><h2>検証記録</h2><div class="detail-nav" id="detailNav"><button type="button" class="small-icon" id="detailPrev" aria-label="前の記録"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span class="detail-pos" id="detailPos"></span><button type="button" class="small-icon" id="detailNext" aria-label="次の記録"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div><button class="close" type="button" id="closeDetail" aria-label="閉じる">×</button></div><div class="detail-content" id="detailContent"></div><div class="detail-fab"><button type="button" class="detail-note-btn" id="detailNoteBtn" aria-label="メモ" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg></button></div></dialog>
 <dialog id="viewer"><div class="viewer-stage" id="viewerStage"><img id="viewerImage" alt=""></div><button type="button" class="viewer-nav prev" id="viewerPrev" aria-label="前の画像"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="viewer-nav next" id="viewerNext" aria-label="次の画像"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><div class="viewer-pos" id="viewerPos"></div><div id="viewerFrame"><span class="lbl-badge"></span></div><button type="button" class="viewer-close" id="viewerClose" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></dialog>
 <dialog id="progress"><div class="prog-box"><h3 id="progTitle"></h3><div class="prog-track"><div class="prog-fill" id="progBar"></div></div><div class="prog-text" id="progText"></div><button type="button" class="secondary" id="progAbort">中止</button></div></dialog>
+<dialog id="exportDlg"><div class="prog-box"><h3>バックアップの保存</h3><div class="prog-text" id="exInfo"></div><div id="exList"></div><button type="button" class="secondary" id="exClose">閉じる</button></div></dialog>
 <div class="toast" id="toast"></div>
 <script>
 const DB_NAME='trade-journal-db',DB_VERSION=2,STORE='records',NOTES='notes';let db,currentImages=[],selectedDirection='',selectedVerdict='',selectedKind='',records=[];let currentLabels=[],vLabels=[];
@@ -188,7 +190,7 @@ async function render(){const y=window.scrollY,g=$('records');g.style.minHeight=
 function focusCard(id){const c=document.querySelector(`.card[data-open="${CSS.escape(id)}"]`);if(!c)return;const r=c.getBoundingClientRect();if(r.top<72||r.bottom>window.innerHeight){c.scrollIntoView({block:'center'});lastY=Math.round(window.scrollY);}}
 let lastY=0;window.addEventListener('scroll',()=>{if(!document.querySelector('dialog[open]'))lastY=Math.round(window.scrollY);},{passive:true});
 document.addEventListener('close',()=>{requestAnimationFrame(()=>{if(document.querySelector('dialog[open]'))return;if(window.scrollY<lastY-5)window.scrollTo(0,lastY);});},true);
-async function renderInner(){records=(await getAll()).sort((a,b)=>(b.tradeDate||'').localeCompare(a.tradeDate||'')||(b.updatedAt||0)-(a.updatedAt||0));if(typeof renderNotes==='function')renderNotes();buildFilterOptions();const shown=records.filter(matchFilter);if(isSideOpen()&&sidePane==='analysis')renderAnalysis();$('recordCount').textContent=(filterMethod||filterKind||filterVerdict)?shown.length+' / '+records.length+' 件':records.length+' 件';const grid=$('records');freeURLs('card');grid.innerHTML='';if(!records.length){grid.innerHTML=`<div class="empty"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l4-4 3 3 6-7"/></svg><b>検証記録はまだありません</b></div>`;return;}if(!shown.length){grid.innerHTML=`<div class="empty"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l4-4 3 3 6-7"/></svg><b>該当する記録がありません</b><br><button type="button" class="filter-clear" id="emptyClear">絞り込みを解除</button></div>`;return;}for(const r of shown){const imgs=getImages(r),url=imgs.length?trackURL('card',imgs[0]):'';const card=document.createElement('article');card.className='card';card.dataset.open=r.id;card.innerHTML=`<div class="card-image" ${imgs.length?`data-zoom="${r.id}"`:''}>${imgs.length?`<img src="${url}" alt="">`:'<span class="no-image">画像なし</span>'}${cardBadgesHTML(r)}${imgs.length>1?`<span class="img-count">${imgs.length}枚</span>`:''}</div><div class="card-body"><h2 class="card-title"><span class="card-title-text">${esc(r.title)}</span>${kindTagHTML(r.kind)}</h2><div class="meta meta-top"><span>${esc(dateText(r.tradeDate))}</span>${verdictHTML(r.verdict)}</div>${getMethods(r).length?`<div class="meta meta-tags">${tagsHTML(r)}</div>`:''}<div class="meta"><span>SL：${esc(r.sl||'—')}</span><span>TP：${esc(r.tp||'—')}</span><span>Lot：${esc(r.lot||'—')}</span><span>RR=${esc(calcRR(r.sl,r.tp)||'—')}</span></div><div class="memo-preview">${memoSection('環境認識',r.environment)}${memoSection('エントリータイミング',r.timing)}${memoSection('反省点',r.reflection)}</div></div>`;grid.appendChild(card);card.querySelectorAll('.card-image img').forEach(watchBroken);}markClipped();}
+async function renderInner(){records=(await getAll()).sort((a,b)=>(b.tradeDate||'').localeCompare(a.tradeDate||'')||(b.updatedAt||0)-(a.updatedAt||0));if(typeof renderNotes==='function')renderNotes();buildFilterOptions();const shown=records.filter(matchFilter);if(isSideOpen()&&sidePane==='analysis')renderAnalysis();$('recordCount').textContent=(filterMethod||filterKind||filterVerdict)?shown.length+' / '+records.length+' 件':records.length+' 件';const grid=$('records');freeURLs('card');grid.innerHTML='';if(!records.length){grid.innerHTML=`<div class="empty"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l4-4 3 3 6-7"/></svg><b>検証記録はまだありません</b></div>`;return;}if(!shown.length){grid.innerHTML=`<div class="empty"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l4-4 3 3 6-7"/></svg><b>該当する記録がありません</b><br><button type="button" class="filter-clear" id="emptyClear">絞り込みを解除</button></div>`;return;}for(const r of shown){const imgs=getImages(r),url=imgs.length?trackURL('card',imgs[0]):'';const card=document.createElement('article');card.className='card';card.dataset.open=r.id;card.innerHTML=`<div class="card-image" ${imgs.length?`data-zoom="${r.id}"`:''}>${imgs.length?`<img src="${url}" alt="" loading="lazy" decoding="async">`:'<span class="no-image">画像なし</span>'}${cardBadgesHTML(r)}${imgs.length>1?`<span class="img-count">${imgs.length}枚</span>`:''}</div><div class="card-body"><h2 class="card-title"><span class="card-title-text">${esc(r.title)}</span>${kindTagHTML(r.kind)}</h2><div class="meta meta-top"><span>${esc(dateText(r.tradeDate))}</span>${verdictHTML(r.verdict)}</div>${getMethods(r).length?`<div class="meta meta-tags">${tagsHTML(r)}</div>`:''}<div class="meta"><span>SL：${esc(r.sl||'—')}</span><span>TP：${esc(r.tp||'—')}</span><span>Lot：${esc(r.lot||'—')}</span><span>RR=${esc(calcRR(r.sl,r.tp)||'—')}</span></div><div class="memo-preview">${memoSection('環境認識',r.environment)}${memoSection('エントリータイミング',r.timing)}${memoSection('反省点',r.reflection)}</div></div>`;grid.appendChild(card);card.querySelectorAll('.card-image img').forEach(watchBroken);}markClipped();}
 function setVerdict(v){selectedVerdict=v||'';document.querySelectorAll('.verdict-option').forEach(b=>b.classList.toggle('active',b.dataset.verdict===selectedVerdict));}
 const KIND_LABEL={verify:'検証',real:'リアル'};
 function kindTagHTML(k){return KIND_LABEL[k]?`<span class="kind-tag ${k}">${KIND_LABEL[k]}</span>`:'';}
@@ -440,15 +442,35 @@ function dataURLToBlob(url){const [meta,data]=url.split(',');const mime=(meta.ma
 const tick=()=>new Promise(r=>setTimeout(r));
 let progAbort=false;
 function progressOpen(title){progAbort=false;$('progTitle').textContent=title;$('progBar').style.width='0%';$('progText').textContent='';if(!$('progress').open)$('progress').showModal();}
-function progressSet(i,n,text){$('progBar').style.width=(n?Math.round(i/n*100):100)+'%';$('progText').textContent=text||'';}
+function progressSet(i,n,text){$('progBar').style.width=(n?Math.min(100,Math.round(i/n*100)):100)+'%';$('progText').textContent=text||'';}
 function progressClose(){if($('progress').open)$('progress').close();}
 $('progress').addEventListener('cancel',e=>e.preventDefault());
 $('progAbort').onclick=()=>{progAbort=true;$('progText').textContent='中止しています…';};
 function getKeys(){return new Promise((res,rej)=>{const q=db.transaction(STORE).objectStore(STORE).getAllKeys();q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}
 function getOne(id){return new Promise((res,rej)=>{const q=db.transaction(STORE).objectStore(STORE).get(id);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}
-/* ===== 書き出し：画像の合計が約100MBごとに分割（各ファイルは従来と同じJSON形式） ===== */
+/* ===== 書き出し ===== */
+/* 1ファイル＝画像の合計約100MBまで。形式は従来と同じJSONだが、1記録=1行にして少しずつ読めるようにしている。
+   大きな文字列は作らず、Blobに1記録ずつ足していく（iPadでもメモリを使い切らない）。 */
 const PART_BYTES=100*1024*1024;
+const IS_IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function downloadBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);}
+function partName(g,N,stamp){const z=n=>String(n).padStart(2,'0');return N>1?`FX記録_${stamp}_${z(g+1)}of${z(N)}.json`:`FX記録_${stamp}.json`;}
+async function buildPart(keys,g,N,onProg){
+ let acc=new Blob([`{"app":"TradeJournal","version":3,"format":"lines","exportedAt":"${new Date().toISOString()}","part":${g+1},"parts":${N},"records":[\n`]),first=true;
+ for(let i=0;i<keys.length;i++){
+  if(onProg)onProg(i,keys.length);
+  const r=await getOne(keys[i]);if(!r)continue;
+  const copy={...r},gi=getImages(r);delete copy.image;delete copy.images;
+  const head=JSON.stringify(copy),lead=first?'':',';first=false;
+  if(!gi.length){acc=new Blob([acc,lead+head+'\n']);continue;}
+  const pieces=[lead+head.slice(0,-1)+',"imagesData":['];
+  for(let j=0;j<gi.length;j++){pieces.push((j?',"':'"')+await blobToDataURL(gi[j])+'"');}
+  pieces.push(']}\n');
+  acc=new Blob([acc,...pieces]);
+  if(i%4===3)await tick();}
+ acc=new Blob([acc,`],"notes":${JSON.stringify(g===0?notes:[])}}\n`],{type:'application/json'});
+ return acc;}
+let exState=null;
 $('exportBtn').onclick=async()=>{
  $('settingsPanel').classList.remove('open');
  try{
@@ -461,43 +483,88 @@ $('exportBtn').onclick=async()=>{
    if(cur.length&&bytes+sz>PART_BYTES){groups.push(cur);cur=[];bytes=0;}
    cur.push(keys[i]);bytes+=sz;}
   if(cur.length||!groups.length)groups.push(cur);
-  const now=new Date(),z=n=>String(n).padStart(2,'0'),stamp=`${now.getFullYear()}.${z(now.getMonth()+1)}.${z(now.getDate())}_${now.getHours()}：${z(now.getMinutes())}`,N=groups.length;let total=0;
+  const now=new Date(),z=n=>String(n).padStart(2,'0'),stamp=`${now.getFullYear()}.${z(now.getMonth()+1)}.${z(now.getDate())}_${now.getHours()}：${z(now.getMinutes())}`,N=groups.length;
+  if(IS_IOS){progressClose();openExportDlg(groups,stamp);return;}
+  let total=0;
   for(let g=0;g<N;g++){
    if(progAbort)throw new Error('__abort');
-   progressSet(g,N,'ファイル '+(g+1)+' / '+N+' を作成中…');
-   const payload={app:'TradeJournal',version:3,exportedAt:now.toISOString(),part:g+1,parts:N,records:[],notes:g===0?notes.map(n=>({...n})):[]};
-   for(const k of groups[g]){const r=await getOne(k);if(!r)continue;const copy={...r},gi=getImages(r);if(gi.length)copy.imagesData=await Promise.all(gi.map(blobToDataURL));delete copy.image;delete copy.images;payload.records.push(copy);total++;}
-   downloadBlob(new Blob([JSON.stringify(payload)],{type:'application/json'}),N>1?`FX記録_${stamp}_${z(g+1)}of${z(N)}.json`:`FX記録_${stamp}.json`);
-   payload.records=null;await new Promise(r=>setTimeout(r,700));}
+   const blob=await buildPart(groups[g],g,N,(i,n)=>{if(progAbort)throw new Error('__abort');progressSet(g+i/n,N,'ファイル '+(g+1)+' / '+N+' を作成中…');});
+   downloadBlob(blob,partName(g,N,stamp));total+=groups[g].length;await new Promise(r=>setTimeout(r,700));}
   progressClose();
   showToast(N>1?`${total}件を${N}個のファイルに書き出しました（全部を移し先に送ってください）`:'全記録とメモを書き出しました',6000);
  }catch(err){progressClose();if(err&&err.message==='__abort')showToast('書き出しを中止しました');else{console.error(err);alert('書き出しに失敗しました：'+(err&&err.message?err.message:err));}}
 };
+/* iPad/iPhone：1ファイルずつ「作成」→「保存（共有メニュー）」 */
+function openExportDlg(groups,stamp){
+ const N=groups.length;exState={groups,stamp,files:{}};
+ $('exList').innerHTML=groups.map((g,i)=>`<div class="ex-row"><span>ファイル ${i+1} / ${N}（${g.length}件）</span><button type="button" class="secondary" data-ex="${i}">作成</button></div>`).join('');
+ $('exInfo').textContent='上から順に「作成」→「保存」を押します。保存先は共有メニューの「"ファイル"に保存」が便利です。';
+ $('exportDlg').showModal();}
+$('exList').addEventListener('click',async e=>{
+ const b=e.target.closest('[data-ex]');if(!b||b.disabled||!exState)return;
+ const st=exState,i=+b.dataset.ex,N=st.groups.length,name=partName(i,N,st.stamp);
+ if(!st.files[i]){
+  b.disabled=true;
+  try{const blob=await buildPart(st.groups[i],i,N,(k,n)=>{b.textContent='作成中 '+Math.round(k/n*100)+'%';});st.files[i]=new File([blob],name,{type:'text/plain'});b.textContent='保存';}
+  catch(err){console.error(err);alert('作成に失敗しました：'+(err&&err.message?err.message:err));b.textContent='作成';}
+  b.disabled=false;return;}
+ const f=st.files[i],done=()=>{delete st.files[i];b.textContent='保存済み ✓';b.disabled=true;};
+ try{
+  if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});}else downloadBlob(f,name);
+  done();
+ }catch(err){
+  if(err&&err.name==='AbortError')return;
+  console.error(err);try{downloadBlob(f,name);done();}catch(_){alert('保存に失敗しました');}}
+});
+$('exClose').onclick=()=>{exState=null;$('exportDlg').close();};
 /* ===== 読み込み：複数ファイルを順に・1記録ずつ・進捗表示・中止可 ===== */
+async function* readLines(file,st){
+ const dec=new TextDecoder(),CH=4*1024*1024;let pend=[];
+ for(let o=0;o<file.size;o+=CH){
+  st.pos=o;const txt=dec.decode(new Uint8Array(await file.slice(o,o+CH).arrayBuffer()),{stream:true});let a=0,i;
+  while((i=txt.indexOf('\n',a))>=0){pend.push(txt.slice(a,i));const line=pend.join('');pend=[];a=i+1;yield line;}
+  if(a<txt.length)pend.push(txt.slice(a));}
+ st.pos=file.size;const tail=pend.join('')+dec.decode();if(tail.trim())yield tail;}
 $('importBtn').onclick=()=>{$('settingsPanel').classList.remove('open');$('importFile').click();};
 $('importFile').onchange=async e=>{
  const files=[...e.target.files].sort((a,b)=>a.name.localeCompare(b.name,'ja',{numeric:true}));if(!files.length)return;
  let done=0,imgs=0,failed=0,okFiles=0,aborted=false;const bad=[];
+ const putRecord=async r=>{try{const copy={...r};
+   if(Array.isArray(copy.imagesData)){copy.images=copy.imagesData.map(dataURLToBlob);delete copy.imagesData;}else if(copy.imageData){copy.images=[dataURLToBlob(copy.imageData)];delete copy.imageData;}
+   delete copy.image;if(!copy.direction)copy.direction='long';
+   await tx('readwrite',s=>s.put(copy));done++;imgs+=(copy.images||[]).length;}catch(err){console.error(err);failed++;}};
+ const putNotes=async nl=>{if(Array.isArray(nl)&&nl.length)await txNotes('readwrite',st=>{for(const x of nl){if(x&&x.id&&typeof x.text==='string')st.put({id:String(x.id),text:x.text,recordId:x.recordId||null,pinned:!!x.pinned,createdAt:+x.createdAt||Date.now(),updatedAt:+x.updatedAt||+x.createdAt||Date.now()});}});};
  try{
   if(!confirm(files.length>1?`${files.length}個のファイルを順に読み込みます。同じIDの記録は上書きされます。`:'このファイルを読み込みます。同じIDの記録は上書きされます。'))return;
   progressOpen('バックアップを読み込み中…');
   for(let fi=0;fi<files.length&&!aborted;fi++){
    const f=files[fi],label=files.length>1?'ファイル '+(fi+1)+' / '+files.length+'　':'';
-   let data;
-   try{progressSet(fi,files.length,label+'読み込み中…');data=JSON.parse(await f.text());if(data.app!=='TradeJournal'||!Array.isArray(data.records))throw new Error('形式が違います');}
-   catch(err){console.error(err);bad.push(f.name+'：'+(err&&err.message?err.message:err));continue;}
-   const n=data.records;
-   for(let i=0;i<n.length;i++){
-    if(progAbort){aborted=true;break;}
-    progressSet(fi+i/n.length,files.length,label+(i+1)+' / '+n.length+' 件');
-    try{const copy={...n[i]};
-     if(Array.isArray(copy.imagesData)){copy.images=copy.imagesData.map(dataURLToBlob);delete copy.imagesData;}else if(copy.imageData){copy.images=[dataURLToBlob(copy.imageData)];delete copy.imageData;}
-     delete copy.image;if(!copy.direction)copy.direction='long';
-     await tx('readwrite',s=>s.put(copy));done++;imgs+=(copy.images||[]).length;
-    }catch(err){console.error(err);failed++;}
-    n[i]=null;if(i%3===2)await tick();}
-   if(!aborted){const nl=Array.isArray(data.notes)?data.notes:[];if(nl.length)await txNotes('readwrite',st=>{for(const x of nl){if(x&&x.id&&typeof x.text==='string')st.put({id:String(x.id),text:x.text,recordId:x.recordId||null,pinned:!!x.pinned,createdAt:+x.createdAt||Date.now(),updatedAt:+x.updatedAt||+x.createdAt||Date.now()});}});okFiles++;}
-   data=null;await tick();}
+   try{
+    progressSet(fi,files.length,label+'読み込み中…');
+    const head=await f.slice(0,400).text();let cnt=0;
+    if(head.startsWith('{"app":"TradeJournal"')&&head.includes('"format":"lines"')){
+     const st={pos:0};let first=true,sawFooter=false;
+     for await(const line of readLines(f,st)){
+      if(progAbort){aborted=true;break;}
+      if(first){first=false;continue;}
+      if(line.startsWith(']')){sawFooter=true;try{await putNotes(JSON.parse('{"r":['+line).notes);}catch(err){console.error(err);}continue;}
+      if(!line.trim())continue;
+      await putRecord(JSON.parse(line.charCodeAt(0)===44?line.slice(1):line));cnt++;
+      progressSet(fi+st.pos/f.size,files.length,label+cnt+' 件');
+      if(cnt%3===0)await tick();}
+     if(!aborted&&!sawFooter)throw new Error('ファイルが途中で切れています');
+    }else{
+     let data=JSON.parse(await f.text());if(data.app!=='TradeJournal'||!Array.isArray(data.records))throw new Error('形式が違います');
+     const n=data.records;
+     for(let i=0;i<n.length;i++){
+      if(progAbort){aborted=true;break;}
+      progressSet(fi+i/n.length,files.length,label+(i+1)+' / '+n.length+' 件');
+      await putRecord(n[i]);n[i]=null;if(i%3===2)await tick();}
+     if(!aborted)await putNotes(data.notes);
+     data=null;}
+    if(!aborted)okFiles++;
+   }catch(err){console.error(err);bad.push(f.name+'：'+(err&&err.message?err.message:err));}
+   await tick();}
   progressClose();await loadNotes();await render();
   const msg=`${okFiles}個のファイルから${done}件（画像${imgs}枚）を読み込みました`;
   if(failed||bad.length)alert(msg+(failed?'\n失敗した記録：'+failed+'件':'')+(bad.length?'\n読めなかったファイル：\n'+bad.join('\n'):'')+'\n（詳細はコンソールを参照）');

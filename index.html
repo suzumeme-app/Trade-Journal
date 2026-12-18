@@ -97,7 +97,7 @@ input{width:100%;border:1px solid var(--line);border-radius:10px;background:var(
 <main><div class="layout" id="layout"><div class="list-pane"><div class="topline"><h1>記録一覧</h1><div class="count" id="recordCount">0 件</div></div><section class="grid" id="records"></section></div><aside class="sidebar" id="sidebar" aria-label="メモ"><div class="side-head"><h2 id="sideTitle">メモ</h2><span class="side-count" id="noteCount"></span><button type="button" class="side-close" id="sideClose" aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="side-pane" id="paneNotes"><div class="note-compose"><textarea id="noteInput" rows="3" placeholder="学び・気づきをメモ（Ctrl/⌘+Enterで追加）"></textarea><div class="note-compose-row"><button type="button" class="note-add" id="noteAdd">追加</button></div></div><div class="note-list" id="noteList"></div></div><div class="side-pane" id="paneAnalysis"></div></aside></div></main>
 <button class="fab" id="addBtn" title="新しい記録" aria-label="新しい記録"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button>
 <div class="filter-panel" id="filterPanel"><h3>絞り込み</h3><div class="filter-row"><label for="filterMethod">手法</label><select id="filterMethod"></select></div><div class="filter-row"><label for="filterKind">種別</label><select id="filterKind"></select></div><div class="filter-row"><label for="filterVerdict">判定</label><select id="filterVerdict"></select></div><button type="button" class="filter-clear" id="filterClear">絞り込みを解除</button></div>
-<div class="settings-panel" id="settingsPanel"><h3>設定</h3><div class="setting-row"><span class="setting-label"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>ダークモード</span><div class="switch" id="themeSwitch" role="switch" aria-label="ダークモード"></div></div><button type="button" class="setting-row setting-item" id="exportBtn"><span class="setting-label"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14"/></svg>保存</span></button><button type="button" class="setting-row setting-item" id="importBtn"><span class="setting-label"><svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19h14"/></svg>インポート</span></button><input type="file" id="importFile" accept="application/json" hidden></div>
+<div class="settings-panel" id="settingsPanel"><h3>設定</h3><div class="setting-row"><span class="setting-label"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>ダークモード</span><div class="switch" id="themeSwitch" role="switch" aria-label="ダークモード"></div></div><button type="button" class="setting-row setting-item" id="exportBtn"><span class="setting-label"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14"/></svg>保存</span></button><button type="button" class="setting-row setting-item" id="importBtn"><span class="setting-label"><svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19h14"/></svg>インポート</span></button><input type="file" id="importFile" accept="application/json" multiple hidden></div>
 <dialog id="editor"><div class="modal-head"><h2 id="editorTitle">新しい検証記録</h2><button class="close" type="button" id="closeEditor" aria-label="閉じる">×</button></div><form id="recordForm" class="editor-layout"><input type="hidden" id="recordId"><div class="editor-media" id="editorMedia"><div class="field full"><div class="media-head"><label>画像</label><button type="button" class="media-collapse" id="mediaCollapse">たたむ</button></div><div class="upload"><input type="file" id="imageFile" accept="image/*" multiple></div><div class="media-stack" id="mediaStack"></div><div class="media-main" id="mediaMain"><img id="mediaMainImg" alt=""><span class="media-tools"><button type="button" class="media-btn" id="mediaExpand" aria-label="全画面で表示"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></span></div><div class="thumbs" id="thumbs"></div><div class="thumb-note" id="thumbNote"></div><div class="lbl-bar" id="lblBar"></div></div></div><div class="editor-divider" id="editorDivider" role="separator" aria-orientation="vertical" aria-label="画像とコメント欄の幅を変更" title="ドラッグで幅を変更（ダブルクリックで初期値）" tabindex="0"></div><div class="editor-fields"><div class="form-grid">
 <div class="field"><label for="title">タイトル</label><input id="title" required maxlength="180"></div>
 <div class="field"><label>種別</label><div class="direction-select"><button type="button" class="kind-option verify" data-kind="verify">検証</button><button type="button" class="kind-option real" data-kind="real">リアル</button></div></div>
@@ -436,8 +436,7 @@ function setTheme(dark){document.documentElement.dataset.theme=dark?'dark':'ligh
 $('themeSwitch').onclick=()=>setTheme(document.documentElement.dataset.theme!=='dark');setTheme(localStorage.getItem('tradeJournalTheme')==='dark');
 function blobToDataURL(blob){return new Promise((resolve,reject)=>{const fr=new FileReader();fr.onload=()=>resolve(fr.result);fr.onerror=reject;fr.readAsDataURL(blob);});}
 function dataURLToBlob(url){const [meta,data]=url.split(',');const mime=(meta.match(/:(.*?);/)||[])[1]||'application/octet-stream';const bin=atob(data),arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);return new Blob([arr],{type:mime});}
-$('exportBtn').onclick=async()=>{const all=await getAll(),payload={app:'TradeJournal',version:3,exportedAt:new Date().toISOString(),records:[],notes:notes.map(n=>({...n}))};for(const r of all){const copy={...r},gi=getImages(r);if(gi.length)copy.imagesData=await Promise.all(gi.map(blobToDataURL));delete copy.image;delete copy.images;payload.records.push(copy);}const blob=new Blob([JSON.stringify(payload)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);const now=new Date(),z=n=>String(n).padStart(2,'0');a.download=`FX記録_${now.getFullYear()}.${z(now.getMonth()+1)}.${z(now.getDate())}_${now.getHours()}：${z(now.getMinutes())}.json`;a.click();URL.revokeObjectURL(a.href);showToast('全記録とメモを書き出しました');};
-/* ===== 読み込み（JSON）：1記録ずつ書き込み・進捗表示・中止可 ===== */
+/* ===== 進捗ダイアログ ===== */
 const tick=()=>new Promise(r=>setTimeout(r));
 let progAbort=false;
 function progressOpen(title){progAbort=false;$('progTitle').textContent=title;$('progBar').style.width='0%';$('progText').textContent='';if(!$('progress').open)$('progress').showModal();}
@@ -445,27 +444,66 @@ function progressSet(i,n,text){$('progBar').style.width=(n?Math.round(i/n*100):1
 function progressClose(){if($('progress').open)$('progress').close();}
 $('progress').addEventListener('cancel',e=>e.preventDefault());
 $('progAbort').onclick=()=>{progAbort=true;$('progText').textContent='中止しています…';};
-$('importBtn').onclick=()=>{$('settingsPanel').classList.remove('open');$('importFile').click();};
-$('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+function getKeys(){return new Promise((res,rej)=>{const q=db.transaction(STORE).objectStore(STORE).getAllKeys();q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}
+function getOne(id){return new Promise((res,rej)=>{const q=db.transaction(STORE).objectStore(STORE).get(id);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}
+/* ===== 書き出し：画像の合計が約200MBごとに分割（各ファイルは従来と同じJSON形式） ===== */
+const PART_BYTES=200*1024*1024;
+function downloadBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);}
+$('exportBtn').onclick=async()=>{
+ $('settingsPanel').classList.remove('open');
  try{
-  const data=JSON.parse(await f.text());if(data.app!=='TradeJournal'||!Array.isArray(data.records))throw new Error('形式が違います');
-  const noteList=Array.isArray(data.notes)?data.notes:[];
-  if(!confirm(`${data.records.length}件の記録${noteList.length?'と'+noteList.length+'件のメモ':''}を読み込みます。同じIDのものは上書きされます。`))return;
-  const n=data.records.length;let done=0,failed=0,aborted=false;progressOpen('バックアップを読み込み中…');
-  for(let i=0;i<n;i++){
-   if(progAbort){aborted=true;break;}
-   progressSet(i,n,(i+1)+' / '+n+' 件');
-   try{const copy={...data.records[i]};
-    if(Array.isArray(copy.imagesData)){copy.images=copy.imagesData.map(dataURLToBlob);delete copy.imagesData;}else if(copy.imageData){copy.images=[dataURLToBlob(copy.imageData)];delete copy.imageData;}
-    delete copy.image;if(!copy.direction)copy.direction='long';
-    await tx('readwrite',s=>s.put(copy));done++;
-   }catch(err){console.error(err);failed++;}
-   data.records[i]=null;if(i%4===3)await tick();}
-  if(!aborted&&noteList.length)await txNotes('readwrite',st=>{for(const x of noteList){if(x&&x.id&&typeof x.text==='string')st.put({id:String(x.id),text:x.text,recordId:x.recordId||null,pinned:!!x.pinned,createdAt:+x.createdAt||Date.now(),updatedAt:+x.updatedAt||+x.createdAt||Date.now()});}});
+  progressOpen('バックアップを準備中…');
+  const keys=await getKeys(),groups=[];let cur=[],bytes=0;
+  for(let i=0;i<keys.length;i++){
+   if(progAbort)throw new Error('__abort');
+   const r=await getOne(keys[i]);if(!r)continue;
+   const sz=getImages(r).reduce((a,b)=>a+b.size,0)+4000;
+   if(cur.length&&bytes+sz>PART_BYTES){groups.push(cur);cur=[];bytes=0;}
+   cur.push(keys[i]);bytes+=sz;}
+  if(cur.length||!groups.length)groups.push(cur);
+  const now=new Date(),z=n=>String(n).padStart(2,'0'),stamp=`${now.getFullYear()}.${z(now.getMonth()+1)}.${z(now.getDate())}_${now.getHours()}：${z(now.getMinutes())}`,N=groups.length;let total=0;
+  for(let g=0;g<N;g++){
+   if(progAbort)throw new Error('__abort');
+   progressSet(g,N,'ファイル '+(g+1)+' / '+N+' を作成中…');
+   const payload={app:'TradeJournal',version:3,exportedAt:now.toISOString(),part:g+1,parts:N,records:[],notes:g===0?notes.map(n=>({...n})):[]};
+   for(const k of groups[g]){const r=await getOne(k);if(!r)continue;const copy={...r},gi=getImages(r);if(gi.length)copy.imagesData=await Promise.all(gi.map(blobToDataURL));delete copy.image;delete copy.images;payload.records.push(copy);total++;}
+   downloadBlob(new Blob([JSON.stringify(payload)],{type:'application/json'}),N>1?`FX記録_${stamp}_${z(g+1)}of${z(N)}.json`:`FX記録_${stamp}.json`);
+   payload.records=null;await new Promise(r=>setTimeout(r,700));}
+  progressClose();
+  showToast(N>1?`${total}件を${N}個のファイルに書き出しました（全部を移し先に送ってください）`:'全記録とメモを書き出しました',6000);
+ }catch(err){progressClose();if(err&&err.message==='__abort')showToast('書き出しを中止しました');else{console.error(err);alert('書き出しに失敗しました：'+(err&&err.message?err.message:err));}}
+};
+/* ===== 読み込み：複数ファイルを順に・1記録ずつ・進捗表示・中止可 ===== */
+$('importBtn').onclick=()=>{$('settingsPanel').classList.remove('open');$('importFile').click();};
+$('importFile').onchange=async e=>{
+ const files=[...e.target.files].sort((a,b)=>a.name.localeCompare(b.name,'ja',{numeric:true}));if(!files.length)return;
+ let done=0,imgs=0,failed=0,okFiles=0,aborted=false;const bad=[];
+ try{
+  if(!confirm(files.length>1?`${files.length}個のファイルを順に読み込みます。同じIDの記録は上書きされます。`:'このファイルを読み込みます。同じIDの記録は上書きされます。'))return;
+  progressOpen('バックアップを読み込み中…');
+  for(let fi=0;fi<files.length&&!aborted;fi++){
+   const f=files[fi],label=files.length>1?'ファイル '+(fi+1)+' / '+files.length+'　':'';
+   let data;
+   try{progressSet(fi,files.length,label+'読み込み中…');data=JSON.parse(await f.text());if(data.app!=='TradeJournal'||!Array.isArray(data.records))throw new Error('形式が違います');}
+   catch(err){console.error(err);bad.push(f.name+'：'+(err&&err.message?err.message:err));continue;}
+   const n=data.records;
+   for(let i=0;i<n.length;i++){
+    if(progAbort){aborted=true;break;}
+    progressSet(fi+i/n.length,files.length,label+(i+1)+' / '+n.length+' 件');
+    try{const copy={...n[i]};
+     if(Array.isArray(copy.imagesData)){copy.images=copy.imagesData.map(dataURLToBlob);delete copy.imagesData;}else if(copy.imageData){copy.images=[dataURLToBlob(copy.imageData)];delete copy.imageData;}
+     delete copy.image;if(!copy.direction)copy.direction='long';
+     await tx('readwrite',s=>s.put(copy));done++;imgs+=(copy.images||[]).length;
+    }catch(err){console.error(err);failed++;}
+    n[i]=null;if(i%3===2)await tick();}
+   if(!aborted){const nl=Array.isArray(data.notes)?data.notes:[];if(nl.length)await txNotes('readwrite',st=>{for(const x of nl){if(x&&x.id&&typeof x.text==='string')st.put({id:String(x.id),text:x.text,recordId:x.recordId||null,pinned:!!x.pinned,createdAt:+x.createdAt||Date.now(),updatedAt:+x.updatedAt||+x.createdAt||Date.now()});}});okFiles++;}
+   data=null;await tick();}
   progressClose();await loadNotes();await render();
-  const msg=done+'件を読み込みました'+(failed?'（'+failed+'件は失敗）':'');
-  if(failed)alert(msg+'\n（失敗の詳細はコンソールを参照）');else showToast(aborted?'中止しました：'+msg:'バックアップを復元しました：'+msg,4000);
- }catch(err){progressClose();console.error(err);alert('読み込みに失敗しました：'+(err&&err.message?err.message:err));}finally{e.target.value='';}};
+  const msg=`${okFiles}個のファイルから${done}件（画像${imgs}枚）を読み込みました`;
+  if(failed||bad.length)alert(msg+(failed?'\n失敗した記録：'+failed+'件':'')+(bad.length?'\n読めなかったファイル：\n'+bad.join('\n'):'')+'\n（詳細はコンソールを参照）');
+  else showToast(aborted?'中止しました：'+msg:msg,6000);
+ }catch(err){progressClose();console.error(err);alert('読み込みに失敗しました：'+(err&&err.message?err.message:err));}
+ finally{e.target.value='';}};
 
 (async()=>{try{db=await openDB();await loadNotes();await render();}catch(e){console.error(e);alert('このブラウザでは保存機能を利用できません。');}})();
 

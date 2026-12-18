@@ -446,8 +446,8 @@ $('progress').addEventListener('cancel',e=>e.preventDefault());
 $('progAbort').onclick=()=>{progAbort=true;$('progText').textContent='中止しています…';};
 function getKeys(){return new Promise((res,rej)=>{const q=db.transaction(STORE).objectStore(STORE).getAllKeys();q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}
 function getOne(id){return new Promise((res,rej)=>{const q=db.transaction(STORE).objectStore(STORE).get(id);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}
-/* ===== 書き出し：画像の合計が約200MBごとに分割（各ファイルは従来と同じJSON形式） ===== */
-const PART_BYTES=200*1024*1024;
+/* ===== 書き出し：画像の合計が約100MBごとに分割（各ファイルは従来と同じJSON形式） ===== */
+const PART_BYTES=100*1024*1024;
 function downloadBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);}
 $('exportBtn').onclick=async()=>{
  $('settingsPanel').classList.remove('open');

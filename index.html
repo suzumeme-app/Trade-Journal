@@ -451,7 +451,7 @@ function getOne(id){return new Promise((res,rej)=>{const q=db.transaction(STORE)
 /* ===== 書き出し ===== */
 /* 1ファイル＝画像の合計約100MBまで。形式は従来と同じJSONだが、1記録=1行にして少しずつ読めるようにしている。
    大きな文字列は作らず、Blobに1記録ずつ足していく（iPadでもメモリを使い切らない）。 */
-const PART_BYTES=100*1024*1024;
+const PART_BYTES=200*1024*1024;
 const IS_IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function downloadBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);}
 function partName(g,N,stamp){const z=n=>String(n).padStart(2,'0');return N>1?`FX記録_${stamp}_${z(g+1)}of${z(N)}.json`:`FX記録_${stamp}.json`;}

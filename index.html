@@ -232,7 +232,11 @@ function makeZoomable(box,img,opts={}){
  const cl=(v,a,b)=>Math.min(Math.max(v,Math.min(a,b)),Math.max(a,b));
  let bs=null;function base(){if(!bs)bs={w:img.offsetWidth,h:img.offsetHeight,ox:img.offsetLeft,oy:img.offsetTop,bh:box.style.height,css:img.style.cssText,H:box.offsetHeight,lk:0};return bs;}
  function clamp(){const W=box.clientWidth,H=box.clientHeight,b=base(),ox=b.ox,oy=b.oy,cw=b.w*st.s,ch=b.h*st.s;st.x=cw>=W?cl(st.x,W-cw-ox,-ox):cl(st.x,-ox,W-cw-ox);st.y=ch>=H?cl(st.y,H-ch-oy,-oy):cl(st.y,-oy,H-ch-oy);}
- function apply(){if(st.s<=1.001){st.s=1;st.x=0;st.y=0;if(bs){if(bs.lk){img.style.cssText=bs.css;box.style.height=bs.bh;}bs=null;}}else{const b=base();if(!b.lk){b.lk=1;box.style.height=b.H+'px';}clamp();img.style.position='absolute';img.style.left=b.ox+'px';img.style.top=b.oy+'px';img.style.maxWidth='none';img.style.maxHeight='none';img.style.width=(b.w*st.s)+'px';img.style.height=(b.h*st.s)+'px';img.style.transformOrigin='0 0';img.style.transform='translate('+st.x+'px,'+st.y+'px)';}box.classList.toggle('zoomed',st.s>1);box.style.touchAction=(st.s>1||opts.free)?'none':'pan-y';pct.textContent=Math.round(st.s*100)+'%';}
+ /* 移動中は位置(transform)だけを更新する。サイズ変更や文字の書き換えをしないので再レイアウト・再描画が起きない */
+ let raf=0;
+ function paint(){const d=window.devicePixelRatio||1,q=v=>Math.round(v*d)/d;img.style.transform='translate3d('+q(st.x)+'px,'+q(st.y)+'px,0)';}
+ function move(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;if(st.s<=1.001||!bs)return;clamp();paint();});}
+ function apply(){if(st.s<=1.001){st.s=1;st.x=0;st.y=0;if(bs){if(bs.lk){img.style.cssText=bs.css;box.style.height=bs.bh;}bs=null;}}else{const b=base();if(!b.lk){b.lk=1;box.style.height=b.H+'px';}clamp();img.style.position='absolute';img.style.left=b.ox+'px';img.style.top=b.oy+'px';img.style.maxWidth='none';img.style.maxHeight='none';img.style.width=(b.w*st.s)+'px';img.style.height=(b.h*st.s)+'px';img.style.transformOrigin='0 0';img.style.willChange='transform';paint();}box.classList.toggle('zoomed',st.s>1);box.style.touchAction=(st.s>1||opts.free)?'none':'pan-y';pct.textContent=Math.round(st.s*100)+'%';}
  function zoomAt(px,py,ns){ns=Math.min(8,Math.max(1,ns));const bb=base(),ox=bb.ox,oy=bb.oy,cx=(px-ox-st.x)/st.s,cy=(py-oy-st.y)/st.s;st.x=px-ox-cx*ns;st.y=py-oy-cy*ns;st.s=ns;apply();}
  const rel=e=>{const r=box.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};};
  const reset=()=>{st.s=1;apply();};
@@ -246,7 +250,7 @@ function makeZoomable(box,img,opts={}){
  box.addEventListener('pointerdown',e=>{if(e.target.closest('.zoom-ctl,.media-tools,.lbl-pick'))return;if(e.pointerType==='mouse'&&e.button!==0)return;try{box.setPointerCapture(e.pointerId);}catch(_){}ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t:Date.now(),multi:false});if(ptrs.size===2){pinch=pst();ptrs.forEach(v=>v.multi=true);}});
  box.addEventListener('pointermove',e=>{const q=ptrs.get(e.pointerId);if(!q)return;const dx=e.clientX-q.x,dy=e.clientY-q.y;q.x=e.clientX;q.y=e.clientY;
   if(ptrs.size>=2&&pinch){const n=pst();st.x+=n.cx-pinch.cx;st.y+=n.cy-pinch.cy;zoomAt(n.cx,n.cy,st.s*n.d/pinch.d);pinch=n;}
-  else if(ptrs.size===1&&st.s>1.001){st.x+=dx;st.y+=dy;apply();}});
+  else if(ptrs.size===1&&st.s>1.001){st.x+=dx;st.y+=dy;move();}});
  const up=e=>{const q=ptrs.get(e.pointerId);ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;
   if(q&&e.type==='pointerup'&&e.pointerType!=='mouse'&&!q.multi&&ptrs.size===0&&Math.hypot(e.clientX-q.sx,e.clientY-q.sy)<10&&Date.now()-q.t<300){const now=Date.now(),p=rel(e);if(tap&&now-tap.t<350&&Math.hypot(p.x-tap.x,p.y-tap.y)<40){handled=now;tap=null;toggle(p.x,p.y);}else tap={t:now,x:p.x,y:p.y};}};
  box.addEventListener('pointerup',up);box.addEventListener('pointercancel',up);

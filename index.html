@@ -443,6 +443,14 @@ document.querySelectorAll('.richtext').forEach(el=>el.addEventListener('keydown'
  document.execCommand('insertParagraph');
  document.execCommand('insertText',false,'\u3000');
 }));
+/* 選択済みの文字の上でマウスを押すと、Mac版Safariは「文字の移動」か判定するため選択が始まらないことがある。
+   押した瞬間に前の選択を解除し、必ず新しい選択として始める（右クリック・Shift等との併用・タッチは対象外） */
+document.querySelectorAll('.richtext').forEach(el=>el.addEventListener('pointerdown',e=>{
+ if(e.pointerType!=='mouse'||e.button!==0||e.shiftKey||e.ctrlKey||e.metaKey||e.altKey)return;
+ const s=window.getSelection();if(!s||!s.rangeCount||s.isCollapsed||!el.contains(s.anchorNode))return;
+ const r=document.caretRangeFromPoint?document.caretRangeFromPoint(e.clientX,e.clientY):null;
+ if(r&&el.contains(r.startContainer))s.collapse(r.startContainer,r.startOffset);else s.collapseToStart();
+}));
 document.querySelectorAll('.editor-tools').forEach(bar=>bar.addEventListener('click',e=>{const b=e.target.closest('[data-command]');if(!b)return;const target=$(bar.dataset.target);target.focus();document.execCommand(b.dataset.command,false,null);}));
 $('addBtn').onclick=()=>openForm();$('closeEditor').onclick=$('cancelEditor').onclick=()=>$('editor').close();
 $('recordForm').onsubmit=async e=>{e.preventDefault();if(!$('title').value.trim()){showToast('タイトルを入力してください');$('title').focus();return;}if(saving)return;saving=true;try{const id=$('recordId').value||newId(),old=records.find(x=>x.id===id);const r={id,title:$('title').value.trim(),direction:selectedDirection,verdict:selectedVerdict,kind:selectedKind,tradeDate:$('tradeDate').value,methods:collectMethods(),sl:$('sl').value.trim(),tp:$('tp').value.trim(),lot:$('lot').value.trim(),environment:safeMemo($('environment').innerHTML),timing:safeMemo($('timing').innerHTML),reflection:safeMemo($('reflection').innerHTML),images:currentImages,imageLabels:Array.from({length:currentImages.length},(_,i)=>currentLabels[i]||''),updatedAt:Date.now()},mem=editMem,imgs=currentImages.slice();await editLoad;if(!$('editor').open)return;r.images=imgs.map(b=>mem.get(b)||b);await tx('readwrite',s=>s.put(r));$('editor').close();await render();focusCard(id);showToast(old?'記録を更新しました':'記録を保存しました');}catch(err){console.error(err);showToast('保存に失敗しました：'+(err&&err.message?err.message:err),5000);}finally{saving=false;}};
